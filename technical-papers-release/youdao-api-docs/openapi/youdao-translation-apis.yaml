@@ -1,0 +1,158 @@
+openapi: 3.1.0
+info:
+  title: Youdao Translation APIs (Independent Reference)
+  version: 0.1.0
+  description: >-
+    Independent OpenAPI reference assembled from publicly available Youdao Zhiyun
+    documentation. Not an official specification. Verify account-level capabilities
+    and the latest provider documentation before production use.
+servers:
+  - url: https://openapi.youdao.com
+    description: Official API host shown in public documentation
+paths:
+  /api:
+    post:
+      summary: Translate text
+      description: Submit text for translation. The official page documents GET and POST; this reference uses POST with form-encoded parameters.
+      operationId: translateText
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [q, from, to, appKey, salt, sign, signType, curtime]
+              properties:
+                q: { type: string, description: Source text; UTF-8 encoded. }
+                from: { type: string, description: Source language code; `auto` is supported for source-language detection. }
+                to: { type: string, description: Target language code. }
+                appKey: { type: string, description: Application ID. }
+                salt: { type: string, description: Fresh random value; UUID is recommended. }
+                sign: { type: string, description: SHA-256 v3 signature. }
+                signType: { type: string, enum: [v3] }
+                curtime: { type: string, description: UTC Unix timestamp in seconds. }
+                ext: { type: string, enum: [mp3] }
+                voice: { type: string, enum: ['0', '1'], description: Pronunciation voice selection; requires applicable TTS service binding. }
+                strict: { type: string, enum: ['true', 'false'] }
+                vocabId: { type: string }
+                domain: { type: string, enum: [general, computers, medicine, finance, game] }
+                rejectFallback: { type: string, enum: ['true', 'false'] }
+      responses:
+        '200':
+          description: JSON response; inspect errorCode for provider-level success or failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode: { type: string }
+                  query: { type: string }
+                  translation:
+                    type: array
+                    items: { type: string }
+                  l: { type: string }
+                  isDomainSupport: { type: string }
+  /file_trans/upload:
+    post:
+      summary: Upload a document for translation
+      operationId: uploadDocument
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [q, fileName, fileType, langFrom, langTo, appKey, salt, curtime, sign, docType, signType]
+              properties:
+                q: { type: string, description: Base64-encoded file content; public docs state 40 MB encoded limit. }
+                fileName: { type: string }
+                fileType: { type: string, description: Public parameter table lists docx/pdf/doc/jpg/png/bmp/ppt/pptx/xlsx; actual service configuration may be narrower. }
+                langFrom: { type: string }
+                langTo: { type: string }
+                llmOptions: { type: string, enum: ['0', '1'], description: PDF input and Chinese-English translation only, according to public docs. }
+                imageTrans: { type: string, enum: ['0', '1'], description: PDF image translation option; supported language scope must be verified. }
+                domain: { type: string, enum: ['0', '1', '2', '3', '4'] }
+                appKey: { type: string }
+                salt: { type: string }
+                curtime: { type: string }
+                sign: { type: string }
+                docType: { type: string, enum: [json] }
+                signType: { type: string, enum: [v3] }
+                vocabId: { type: string }
+      responses:
+        '200':
+          description: Upload result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode: { type: string }
+                  flownumber: { type: string }
+  /file_trans/query:
+    post:
+      summary: Query document translation status
+      operationId: queryDocumentStatus
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [flownumber, appKey, salt, curtime, sign, docType, signType]
+              properties:
+                flownumber: { type: string }
+                appKey: { type: string }
+                salt: { type: string }
+                curtime: { type: string }
+                sign: { type: string }
+                docType: { type: string, enum: [json] }
+                signType: { type: string, enum: [v3] }
+      responses:
+        '200':
+          description: Task status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode: { type: string }
+                  status:
+                    oneOf:
+                      - { type: string }
+                      - { type: integer }
+                  statusString: { type: string }
+                  pageCount: { type: string }
+  /file_trans/download:
+    post:
+      summary: Download translated document
+      operationId: downloadDocument
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [flownumber, downloadFileType, appKey, salt, curtime, sign, docType, signType]
+              properties:
+                flownumber: { type: string }
+                downloadFileType: { type: string, enum: [word, ppt, xlsx, pdf], description: Actual output formats depend on service configuration. }
+                appKey: { type: string }
+                salt: { type: string }
+                curtime: { type: string }
+                sign: { type: string }
+                docType: { type: string, enum: [json] }
+                signType: { type: string, enum: [v3] }
+      responses:
+        '200':
+          description: The public guide describes a file stream on success and JSON when download fails. Confirm exact failure schema with the provider.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode: { type: string }
